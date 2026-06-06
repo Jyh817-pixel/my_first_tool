@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>客服话术生成器</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #f0f4f8;
+      --card: #ffffff;
+      --primary: #4f6ef7;
+      --primary-hover: #3d5ce0;
+      --primary-light: #eef1ff;
+      --text: #1a1f36;
+      --text-muted: #6b7280;
+      --border: #e2e8f0;
+      --success: #10b981;
+      --shadow: 0 4px 24px rgba(79, 110, 247, 0.08);
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .page-bg {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(79, 110, 247, 0.15), transparent),
+        radial-gradient(ellipse 50% 40% at 100% 100%, rgba(16, 185, 129, 0.08), transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 48px 20px 64px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, var(--primary), #7c3aed);
+      border-radius: 16px;
+      font-size: 28px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 20px rgba(79, 110, 247, 0.3);
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group:last-of-type {
+      margin-bottom: 24px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    label span {
+      color: var(--text-muted);
+      font-weight: 400;
+      font-size: 0.8rem;
+      margin-left: 4px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      font-family: inherit;
+      color: var(--text);
+      background: #fafbfc;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 110, 247, 0.15);
+      background: #fff;
+    }
+
+    input[type="text"]::placeholder {
+      color: #a0aec0;
+    }
+
+    .btn-generate {
+      width: 100%;
+      padding: 14px 24px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, var(--primary), #6366f1);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-generate:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(79, 110, 247, 0.35);
+    }
+
+    .btn-generate:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-generate:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-generate .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    .btn-generate.loading .spinner {
+      display: block;
+    }
+
+    .btn-generate.loading .btn-text {
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .results-section {
+      display: none;
+    }
+
+    .results-section.visible {
+      display: block;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .results-header h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    .results-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+
+    .script-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .script-item {
+      display: flex;
+      gap: 14px;
+      padding: 16px;
+      background: #fafbfc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .script-item:hover {
+      border-color: rgba(79, 110, 247, 0.3);
+      box-shadow: 0 2px 8px rgba(79, 110, 247, 0.06);
+    }
+
+    .script-num {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      background: var(--primary-light);
+      color: var(--primary);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .script-content {
+      flex: 1;
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .script-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      text-transform: none;
+    }
+
+    .tag-greeting { background: #dbeafe; color: #1d4ed8; }
+    .tag-inquiry { background: #fef3c7; color: #b45309; }
+    .tag-solution { background: #d1fae5; color: #047857; }
+    .tag-closing { background: #ede9fe; color: #6d28d9; }
+    .tag-empathy { background: #fce7f3; color: #be185d; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+
+    .empty-state .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1a1f36;
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      opacity: 0;
+      transition: transform 0.3s, opacity 0.3s;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-bg"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo">💬</div>
+      <h1>客服话术生成器</h1>
+      <p class="subtitle">输入行业与使用场景，一键生成 10 条专业客服回复话术</p>
+    </header>
+
+    <div class="card">
+      <div class="form-group">
+        <label for="industry">行业 <span>（必填）</span></label>
+        <input
+          type="text"
+          id="industry"
+          placeholder="例如：电商、教育、金融、餐饮..."
+          autocomplete="off"
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="scenario">使用场景 <span>（必填）</span></label>
+        <input
+          type="text"
+          id="scenario"
+          placeholder="例如：退款申请、课程咨询、账户异常..."
+          autocomplete="off"
+        >
+      </div>
+
+      <button class="btn-generate" id="btnGenerate" type="button">
+        <span class="spinner"></span>
+        <span class="btn-text">✨ 生成话术</span>
+      </button>
+    </div>
+
+    <div class="card results-section" id="resultsSection">
+      <div class="results-header">
+        <h2>生成结果</h2>
+        <span class="results-meta" id="resultsMeta"></span>
+      </div>
+      <ul class="script-list" id="scriptList"></ul>
+    </div>
+
+    <div class="card" id="emptyState">
+      <div class="empty-state">
+        <div class="icon">📝</div>
+        <p>填写上方信息后，点击「生成话术」即可查看结果</p>
+      </div>
+    </div>
+
+    <footer>示例数据模拟生成 · 无需联网</footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SCRIPT_TEMPLATES = [
+      {
+        tag: "问候开场",
+        tagClass: "tag-greeting",
+        template: (industry, scenario) =>
+          `您好！感谢您联系${industry}客服，我是您的专属顾问。了解到您遇到了「${scenario}」相关的问题，我会全力协助您处理，请您放心。`
+      },
+      {
+        tag: "信息确认",
+        tagClass: "tag-inquiry",
+        template: (industry, scenario) =>
+          `为了更好地帮您解决${scenario}的问题，能否请您提供一下订单编号或注册手机号？这样我可以快速为您查询${industry}系统中的相关记录。`
+      },
+      {
+        tag: "共情安抚",
+        tagClass: "tag-empathy",
+        template: (industry, scenario) =>
+          `非常理解您在${scenario}时的心情，给您带来不便我们深感抱歉。作为${industry}客服，我们始终把用户体验放在第一位，一定会给您一个满意的答复。`
+      },
+      {
+        tag: "方案说明",
+        tagClass: "tag-solution",
+        template: (industry, scenario) =>
+          `针对您提到的${scenario}情况，我们${industry}平台的标准处理流程是：核实信息 → 评估方案 → 执行处理 → 跟进反馈，预计 1-3 个工作日内完成。`
+      },
+      {
+        tag: "主动跟进",
+        tagClass: "tag-solution",
+        template: (industry, scenario) =>
+          `我已将您的${scenario}诉求记录在案，并标记为优先处理。后续进展我会通过短信或站内消息第一时间通知您，无需重复提交申请。`
+      },
+      {
+        tag: "政策解释",
+        tagClass: "tag-inquiry",
+        template: (industry, scenario) =>
+          `关于${scenario}，根据${industry}平台现行规则：符合条件的情况下可申请处理，具体以审核结果为准。我可以为您详细解读每一条适用条款。`
+      },
+      {
+        tag: "转接引导",
+        tagClass: "tag-solution",
+        template: (industry, scenario) =>
+          `您的问题涉及${scenario}的专业审核环节，我将为您转接${industry}专项客服组，他们拥有更高的处理权限，能更高效地解决您的需求。`
+      },
+      {
+        tag: "补偿方案",
+        tagClass: "tag-solution",
+        template: (industry, scenario) =>
+          `考虑到本次${scenario}给您造成的不便，${industry}平台可为您提供优惠券/积分补偿作为歉意。补偿方案已提交审批，通过后即刻到账。`
+      },
+      {
+        tag: "操作指引",
+        tagClass: "tag-inquiry",
+        template: (industry, scenario) =>
+          `您也可以通过${industry} App「我的 → 帮助中心 → ${scenario}」自助提交，上传相关材料后系统会自动受理，与人工客服效果一致。`
+      },
+      {
+        tag: "结束致谢",
+        tagClass: "tag-closing",
+        template: (industry, scenario) =>
+          `感谢您的耐心与对${industry}的信任！${scenario}问题已妥善处理完毕，如有任何疑问欢迎随时联系我们。祝您生活愉快，期待再次为您服务！`
+      }
+    ];
+
+    const industryInput = document.getElementById("industry");
+    const scenarioInput = document.getElementById("scenario");
+    const btnGenerate = document.getElementById("btnGenerate");
+    const resultsSection = document.getElementById("resultsSection");
+    const scriptList = document.getElementById("scriptList");
+    const resultsMeta = document.getElementById("resultsMeta");
+    const emptyState = document.getElementById("emptyState");
+    const toast = document.getElementById("toast");
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    function generateScripts(industry, scenario) {
+      return SCRIPT_TEMPLATES.map((item, index) => ({
+        index: index + 1,
+        tag: item.tag,
+        tagClass: item.tagClass,
+        text: item.template(industry, scenario)
+      }));
+    }
+
+    function renderScripts(scripts, industry, scenario) {
+      scriptList.innerHTML = scripts
+        .map(
+          (s) => `
+          <li class="script-item">
+            <span class="script-num">${s.index}</span>
+            <div class="script-content">
+              <span class="script-tag ${s.tagClass}">${s.tag}</span>
+              <p>${s.text}</p>
+            </div>
+          </li>`
+        )
+        .join("");
+
+      resultsMeta.textContent = `${industry} · ${scenario} · 共 ${scripts.length} 条`;
+    }
+
+    function handleGenerate() {
+      const industry = industryInput.value.trim();
+      const scenario = scenarioInput.value.trim();
+
+      if (!industry) {
+        showToast("请填写行业信息");
+        industryInput.focus();
+        return;
+      }
+
+      if (!scenario) {
+        showToast("请填写使用场景");
+        scenarioInput.focus();
+        return;
+      }
+
+      btnGenerate.classList.add("loading");
+      btnGenerate.disabled = true;
+
+      setTimeout(() => {
+        const scripts = generateScripts(industry, scenario);
+        renderScripts(scripts, industry, scenario);
+
+        emptyState.style.display = "none";
+        resultsSection.classList.add("visible");
+
+        btnGenerate.classList.remove("loading");
+        btnGenerate.disabled = false;
+
+        showToast("已成功生成 10 条话术");
+        resultsSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 600);
+    }
+
+    btnGenerate.addEventListener("click", handleGenerate);
+
+    [industryInput, scenarioInput].forEach((input) => {
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") handleGenerate();
+      });
+    });
+  </script>
+</body>
+</html>
